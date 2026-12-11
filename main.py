@@ -14,6 +14,7 @@ import sys
 
 from laptop_tracker import analysis, config
 from laptop_tracker import collector_service as svc
+from laptop_tracker.charts import save_history_png
 from laptop_tracker.collectors import write_sample_csv
 from laptop_tracker.compare import compare_sources, price_matrix
 from laptop_tracker.database import Database
@@ -119,6 +120,14 @@ def cmd_alerts(db: Database, args) -> None:
          money_cols=("current", "min"))
 
 
+def cmd_chart(db: Database, args) -> None:
+    pid = resolve_product(db, args.product)
+    hist = db.history(product_id=pid)
+    name = hist.iloc[0]["product"]
+    out = args.out or config.EXPORT_DIR / f"bieu_do_{pid}.png"
+    print(f"Đã lưu biểu đồ: {save_history_png(hist, out, f'Biến động giá: {name}')}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Hệ thống theo dõi và phân tích giá laptop")
     p.add_argument("--db", default=None, help=f"đường dẫn CSDL (mặc định {config.DB_PATH})")
@@ -163,6 +172,11 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("alerts", help="cảnh báo giá cao / thấp hiện tại")
     s.add_argument("--kind", choices=["low", "high"])
     s.set_defaults(func=cmd_alerts)
+
+    s = sub.add_parser("chart", help="xuất biểu đồ biến động giá ra file PNG")
+    s.add_argument("product")
+    s.add_argument("-o", "--out", help="đường dẫn file PNG")
+    s.set_defaults(func=cmd_chart)
     return p
 
 

@@ -38,6 +38,7 @@ log = logging.getLogger(__name__)
 
 class WebCollector(BaseCollector):
     kind = "website"
+    enabled = True
 
     def __init__(self, name: str, pages: list[str], selectors: dict[str, str],
                  base_url: str | None = None, delay: float = config.REQUEST_DELAY,
@@ -53,8 +54,10 @@ class WebCollector(BaseCollector):
     @classmethod
     def from_config(cls, cfg: dict) -> "WebCollector":
         pages = [str((config.BASE_DIR / p).resolve()) if not _is_url(p) else p for p in cfg["pages"]]
-        return cls(name=cfg["name"], pages=pages, selectors=cfg["selectors"],
-                   base_url=cfg.get("base_url"), delay=cfg.get("delay", config.REQUEST_DELAY))
+        obj = cls(name=cfg["name"], pages=pages, selectors=cfg["selectors"],
+                  base_url=cfg.get("base_url"), delay=cfg.get("delay", config.REQUEST_DELAY))
+        obj.enabled = bool(cfg.get("enabled", True))
+        return obj
 
     # ------------------------------------------------------------------ fetch
     def _allowed(self, url: str) -> bool:
