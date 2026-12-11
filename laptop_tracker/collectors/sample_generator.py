@@ -61,6 +61,12 @@ def generate_dataset(days: int = 120, seed: int = 42, end: datetime | None = Non
                 events.append((rng.randint(lo, hi), rng.randint(3, 6), rng.uniform(0.80, 0.88)))
             if rng.random() < 0.35:
                 events.append((rng.randint(lo, hi), rng.randint(2, 4), rng.uniform(1.12, 1.18)))
+            # Một số sản phẩm đang khuyến mãi / tăng giá ở thời điểm hiện tại
+            r = rng.random()
+            if r < 0.15:
+                events.append((days - rng.randint(1, 3), 5, rng.uniform(0.82, 0.88)))
+            elif r < 0.22:
+                events.append((days - rng.randint(1, 2), 5, rng.uniform(1.12, 1.16)))
             out_start = rng.randint(0, days) if rng.random() < 0.3 else -99
             slug = name.lower().replace(" ", "-")
             for d in range(days):

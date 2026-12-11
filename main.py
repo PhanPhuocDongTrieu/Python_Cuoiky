@@ -12,8 +12,8 @@ import argparse
 import logging
 import sys
 
+from laptop_tracker import analysis, config
 from laptop_tracker import collector_service as svc
-from laptop_tracker import config
 from laptop_tracker.collectors import write_sample_csv
 from laptop_tracker.compare import compare_sources, price_matrix
 from laptop_tracker.database import Database
@@ -93,6 +93,32 @@ def cmd_compare(db: Database, args) -> None:
     print("\n* = nơi bán rẻ nhất (còn hàng)")
 
 
+def cmd_analyze(db: Database, args) -> None:
+    pid = resolve_product(db, args.product)
+    st = analysis.product_stats(db, pid)
+    print(f"Phân tích giá: {st.iloc[0]['product']}\n")
+    show(st, {"source": "Nguồn", "current": "Hiện tại", "min": "Thấp nhất", "max": "Cao nhất",
+              "mean": "Trung bình", "change_pct": "Thay đổi %", "volatility_pct": "Biến động %",
+              "level": "Đánh giá"}, money_cols=("current", "min", "max", "mean"))
+    an = analysis.detect_anomalies(db.history(product_id=pid)).tail(args.last)
+    print(f"\nCác lần giá bất thường gần nhất ({len(an)}):")
+    an = an.assign(date=an["collected_at"].dt.strftime("%d/%m/%Y"))
+    show(an, {"date": "Ngày", "source": "Nguồn", "kind": "Loại", "price": "Giá",
+              "baseline": "Mức thường", "pct_vs_base": "Lệch %"}, money_cols=("price", "baseline"))
+
+
+def cmd_alerts(db: Database, args) -> None:
+    al = analysis.current_alerts(db)
+    if args.kind:
+        al = al[al["kind"] == {"low": analysis.LOW, "high": analysis.HIGH}[args.kind]]
+    show(al, {"kind": "Loại", "product": "Sản phẩm", "source": "Nguồn", "price": "Giá",
+              "reason": "Lý do"}, money_cols=("price",))
+    print("\nGần đáy lịch sử nhất:")
+    show(analysis.best_deals(db, top=5), {"product": "Sản phẩm", "source": "Nguồn", "current": "Hiện tại",
+                                          "min": "Thấp nhất", "position_pct": "Vị trí %"},
+         money_cols=("current", "min"))
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Hệ thống theo dõi và phân tích giá laptop")
     p.add_argument("--db", default=None, help=f"đường dẫn CSDL (mặc định {config.DB_PATH})")
@@ -128,6 +154,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("product", nargs="?", help="tên/từ khoá sản phẩm; bỏ trống = bảng tất cả")
     s.add_argument("--days", type=int, default=30)
     s.set_defaults(func=cmd_compare)
+
+    s = sub.add_parser("analyze", help="thống kê và lịch sử giá bất thường của 1 sản phẩm")
+    s.add_argument("product")
+    s.add_argument("--last", type=int, default=10, help="số lần bất thường gần nhất cần in")
+    s.set_defaults(func=cmd_analyze)
+
+    s = sub.add_parser("alerts", help="cảnh báo giá cao / thấp hiện tại")
+    s.add_argument("--kind", choices=["low", "high"])
+    s.set_defaults(func=cmd_alerts)
     return p
 
 
