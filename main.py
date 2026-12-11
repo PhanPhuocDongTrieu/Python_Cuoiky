@@ -120,6 +120,11 @@ def cmd_alerts(db: Database, args) -> None:
          money_cols=("current", "min"))
 
 
+def cmd_watch(db: Database, args) -> None:
+    print(f"Thu thập định kỳ mỗi {args.every} phút. Nhấn Ctrl+C để dừng.")
+    svc.run_periodically(db, args.every, times=args.times, sources_file=args.sources)
+
+
 def cmd_chart(db: Database, args) -> None:
     pid = resolve_product(db, args.product)
     hist = db.history(product_id=pid)
@@ -145,6 +150,12 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("collect", help="thu thập giá từ website")
     s.add_argument("--sources", default=None, help="file cấu hình website")
     s.set_defaults(func=cmd_collect)
+
+    s = sub.add_parser("watch", help="thu thập website định kỳ theo thời gian")
+    s.add_argument("--every", type=float, default=config.DEFAULT_INTERVAL_MINUTES, help="số phút giữa 2 lần")
+    s.add_argument("--times", type=int, default=None, help="số lần chạy (mặc định: chạy mãi)")
+    s.add_argument("--sources", default=None)
+    s.set_defaults(func=cmd_watch)
 
     s = sub.add_parser("stats", help="thống kê số bản ghi")
     s.set_defaults(func=cmd_stats)

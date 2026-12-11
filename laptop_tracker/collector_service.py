@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from . import config
@@ -73,3 +75,29 @@ def import_csv(db: Database, path: str | Path) -> SaveResult:
 
 def seed_sample(db: Database, days: int = 120, seed: int = 42) -> SaveResult:
     return run_collector(db, SampleCollector(days=days, seed=seed))
+
+
+def run_periodically(db: Database, interval_minutes: float = config.DEFAULT_INTERVAL_MINUTES,
+                     times: int | None = None, sources_file: str | Path | None = None,
+                     on_result=print, sleep=time.sleep) -> int:
+    """Thu thập website lặp lại mỗi `interval_minutes` phút (Ctrl+C để dừng).
+
+    `times`: số lần chạy (None = chạy mãi). Trả về số lần đã chạy.
+    """
+    done = 0
+    try:
+        while times is None or done < times:
+            started = datetime.now()
+            on_result(f"[{started:%d/%m/%Y %H:%M:%S}] Lần thu thập #{done + 1}")
+            try:
+                for r in collect_websites(db, sources_file):
+                    on_result(f"  {r}")
+            except Exception as exc:  # lỗi 1 lần không làm dừng vòng lặp
+                log.exception("Thu thập lỗi: %s", exc)
+                on_result(f"  Lỗi: {exc}")
+            done += 1
+            if times is None or done < times:
+                sleep(interval_minutes * 60)
+    except KeyboardInterrupt:
+        on_result("Đã dừng thu thập định kỳ.")
+    return done
