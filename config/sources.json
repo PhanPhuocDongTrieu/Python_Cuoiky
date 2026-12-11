@@ -1,0 +1,31 @@
+{
+  "_ghi_chu": "Danh sách website thu thập giá. Đặt enabled=true để bật. Trang có thể là URL hoặc file HTML trên máy. Hãy kiểm tra điều khoản sử dụng và robots.txt của website trước khi thu thập.",
+  "websites": [
+    {
+      "name": "DemoShop",
+      "enabled": true,
+      "base_url": "https://demoshop.example",
+      "pages": ["data/sample/demo_shop.html"],
+      "selectors": {
+        "item": ".product-item",
+        "name": ".product-name",
+        "price": ".price-current",
+        "link": "a.product-link",
+        "out_of_stock": ".sold-out"
+      }
+    },
+    {
+      "name": "MauWebsiteThat",
+      "enabled": false,
+      "base_url": "https://www.ten-website.vn",
+      "pages": ["https://www.ten-website.vn/laptop?page=1", "https://www.ten-website.vn/laptop?page=2"],
+      "delay": 3,
+      "selectors": {
+        "item": "CSS selector khung 1 san pham",
+        "name": "CSS selector ten san pham",
+        "price": "CSS selector gia ban",
+        "link": "a"
+      }
+    }
+  ]
+}
