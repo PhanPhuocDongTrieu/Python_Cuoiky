@@ -81,7 +81,8 @@ with right.container(border=True, height=375):
             f'{esc(p.source_name)}</div></div><div style="text-align:right"><div class="num" '
             f'style="font-size:.82rem;font-weight:600">{vnd(p.price)}</div><div class="num" '
             f'style="font-size:.72rem;color:#0a7d32;font-weight:600">▼ {abs(p.change_pct):.1f}%</div></div></a>')
-    st.html("".join(rows))
+    if rows:
+        st.html("".join(rows))
 
 # ------------------------------------------------------------ ưu đãi
 section("Ưu đãi đáng chú ý", "đang ở giá thấp nhất và giảm sâu so với niêm yết")

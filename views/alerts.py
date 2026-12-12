@@ -86,9 +86,12 @@ with tab_odd:
         st.caption("Thấp/cao nhất từng ghi nhận, giảm ≥ 5% so với lần trước, hoặc lệch ≥ 2 độ lệch chuẩn so với trung bình.")
         odd_h = overview[overview["history_signal"].isin(GOOD_SIGNALS | BAD_SIGNALS)]
         counts = odd_h["history_signal"].value_counts()
-        st.html("".join(
-            f'<span class="tag {"good" if s in GOOD_SIGNALS else "bad"}" style="margin-right:.35rem">{s}: {n}</span>'
-            for s, n in counts.items()))
+        if counts.empty:
+            st.caption("Chưa đủ lịch sử giá để phát hiện bất thường (cần từ 2 lần ghi nhận).")
+        else:
+            st.html("".join(
+                f'<span class="tag {"good" if s in GOOD_SIGNALS else "bad"}" style="margin-right:.35rem">{s}: {n}</span>'
+                for s, n in counts.items()))
         data_table(odd_h.sort_values("change_pct")[["name", "source_name", "price", "change_pct", "history_signal"]],
                      column_config=PRODUCT_COLUMNS, hide_index=True, height=360)
     with c2.container(border=True):
