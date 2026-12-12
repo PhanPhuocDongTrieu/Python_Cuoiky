@@ -208,41 +208,42 @@ def hex_rgba(color: str, alpha: float) -> str:
     return f"rgba({int(c[0:2], 16)},{int(c[2:4], 16)},{int(c[4:6], 16)},{alpha})"
 
 
-def price_range_figure(df: pd.DataFrame, by: str) -> go.Figure:
-    """Khoảng giá theo nhóm (thay cho box plot): dải nhạt = 10–90% sản phẩm, dải đậm = 50% ở giữa,
-    vạch trắng = trung vị (có ghi số). Không vẽ từng điểm ngoại lai để biểu đồ gọn, dễ đọc."""
-    g = df.groupby(by)["price"]
-    s = pd.DataFrame({"p10": g.quantile(.1), "p25": g.quantile(.25), "med": g.median(),
-                      "p75": g.quantile(.75), "p90": g.quantile(.9), "n": g.size()}) / 1e6
-    s["n"] = s["n"] * 1e6
-    s = s.sort_values("med")
-    names = list(s.index)
-    colors = [SOURCE_COLORS.get(n, "#257de0") for n in names]
+def box_figure(df: pd.DataFrame, cat: str, group: str | None = None, horizontal: bool = False) -> go.Figure:
+    """Biểu đồ hộp (nến) giá theo `cat`, tô màu theo `group` (nơi bán).
+
+    Hộp = 50% sản phẩm ở giữa, vạch trong hộp = trung vị, râu = phạm vi thường gặp, chấm = máy giá ngoại lai.
+    Khung nhìn ban đầu cắt ở ~97% giá để hộp không bị ép dẹt; lăn chuột để thu nhỏ xem các chấm ngoại lai.
+    """
+    d = df.assign(gia=df["price"] / 1e6)
+    order = d.groupby(cat)["gia"].median().sort_values(ascending=horizontal).index.tolist()
+    # có group: mỗi nơi bán 1 trace (hộp xếp cạnh nhau theo hãng); không có: mỗi nhóm 1 hộp, màu theo chính nhóm
+    traces = d.groupby(group, sort=False) if group else ((k, d[d[cat] == k]) for k in order)
     fig = go.Figure()
-    fig.add_trace(go.Bar(y=names, x=s["p90"] - s["p10"], base=s["p10"], orientation="h", width=0.5,
-                         marker=dict(color=[hex_rgba(c, .18) for c in colors], cornerradius=4),
-                         hoverinfo="skip", showlegend=False))
-    fig.add_trace(go.Bar(y=names, x=s["p75"] - s["p25"], base=s["p25"], orientation="h", width=0.5,
-                         marker=dict(color=colors, cornerradius=4),
-                         customdata=s[["p25", "p75", "med", "n"]].values,
-                         hovertemplate="<b>%{y}</b><br>Trung vị %{customdata[2]:.1f} tr<br>"
-                                       "50% sản phẩm: %{customdata[0]:.1f}–%{customdata[1]:.1f} tr<br>"
-                                       "%{customdata[3]:.0f} mẫu<extra></extra>", showlegend=False))
-    fig.add_trace(go.Scatter(y=names, x=s["med"], mode="markers",
-                             marker=dict(symbol="line-ns", size=20, line=dict(color="white", width=3)),
-                             hoverinfo="skip", showlegend=False))
-    # nhãn đặt ngoài dải, bên phải: "27,5 tr · 655 mẫu"
-    fig.add_trace(go.Scatter(y=names, x=s["p90"], mode="text", textposition="middle right",
-                             text=[f"  <b>{m:.1f} tr</b> · {n:.0f} mẫu".replace(".", ",")
-                                   for m, n in zip(s["med"], s["n"])],
-                             textfont=dict(size=11, color="#3b4350"), hoverinfo="skip", showlegend=False))
-    fig.update_layout(barmode="overlay", bargap=0.45,
-                      xaxis=dict(title=None, ticksuffix=" tr", showgrid=True, gridcolor="#eef0f3",
-                                 range=[0, s["p90"].max() * 1.45]),
-                      yaxis=dict(title=None, showgrid=False, ticks="", linecolor="rgba(0,0,0,0)"))
+    for key, g in traces:
+        color = SOURCE_COLORS.get(key, "#257de0")
+        vals = g["gia"]
+        cats = g[cat] if group else None
+        fig.add_trace(go.Box(
+            x=vals if horizontal else cats, y=cats if horizontal else vals, name=key,
+            orientation="h" if horizontal else "v", showlegend=bool(group), offsetgroup=key if group else None,
+            marker=dict(color=color, size=4, opacity=0.45, line=dict(width=0)),
+            line=dict(color=color, width=1.6), fillcolor=hex_rgba(color, 0.22),
+            boxpoints="outliers", whiskerwidth=0.6, hovertext=g["name"], quartilemethod="inclusive"))
+    top = float(d["gia"].quantile(0.97)) * 1.1
+    value_axis = dict(ticksuffix=" tr", hoverformat=".1f", showgrid=True, gridcolor="#eef0f3",
+                      range=[0, top], minallowed=0, zeroline=False)
+    cat_axis = dict(categoryorder="array", categoryarray=order, fixedrange=True, showgrid=False, ticks="")
+    fig.update_layout(boxmode="group" if group else "overlay", boxgap=0.35, boxgroupgap=0.15,
+                      dragmode="pan", xaxis=value_axis if horizontal else cat_axis,
+                      yaxis=cat_axis if horizontal else value_axis)
     return fig
 
 
-def show_chart(fig: go.Figure, height: int = 320) -> None:
+ZOOM_HINT = "Lăn chuột trên biểu đồ để phóng to / thu nhỏ · kéo để di chuyển · nhấp đúp để về ban đầu"
+
+
+def show_chart(fig: go.Figure, height: int = 320, zoom: bool = False) -> None:
+    """zoom=True: lăn chuột để phóng to/thu nhỏ, kéo để di chuyển, nhấp đúp để về khung ban đầu."""
     fig.update_layout(template=CHART_TEMPLATE, height=height)
-    st.plotly_chart(fig, theme=None, width="stretch", config={"displayModeBar": False})
+    config = {"displayModeBar": False, "scrollZoom": zoom, "doubleClick": "reset" if zoom else "reset+autosize"}
+    st.plotly_chart(fig, theme=None, width="stretch", config=config)

@@ -5,7 +5,7 @@ import streamlit as st
 
 from src.analysis import LOWEST, daily_series, price_index
 from views.common import get_data, header_meta
-from views.ui import (price_range_figure, SOURCE_COLORS, esc, millions, page_header, product_grid, section, show_chart,
+from views.ui import (ZOOM_HINT, box_figure, SOURCE_COLORS, esc, millions, page_header, product_grid, section, show_chart,
                       thumb, vnd)
 
 latest, history, overview = get_data()
@@ -93,8 +93,9 @@ product_grid(deals, cols=4, key="deal")
 # ------------------------------------------------------------ phân bố
 c1, c2 = st.columns(2)
 with c1.container(border=True):
-    section("Khoảng giá theo nơi bán", "dải đậm: 50% sản phẩm ở giữa · dải nhạt: 80% · vạch: trung vị")
-    show_chart(price_range_figure(df, "source_name"), 280)
+    section("Phân bố giá theo nơi bán", "hộp: 50% sản phẩm ở giữa · vạch: trung vị · chấm: giá ngoại lai")
+    show_chart(box_figure(df, "source_name", horizontal=True), 280, zoom=True)
+    st.caption(ZOOM_HINT)
 with c2.container(border=True):
     section("Giá trung vị theo hãng", "hãng có từ 2 mẫu")
     b = (df.groupby("brand").agg(gia=("price", "median"), n=("id", "count")).query("n >= 2")
