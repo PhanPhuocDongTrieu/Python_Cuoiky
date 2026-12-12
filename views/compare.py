@@ -4,7 +4,7 @@ import streamlit as st
 
 from src import analysis
 from views.common import get_data, header_meta
-from views.ui import ZOOM_HINT, box_figure, data_table, SOURCE_COLORS, open_product, page_header, section, show_chart
+from views.ui import candle_figure, data_table, SOURCE_COLORS, open_product, page_header, section, show_chart
 
 latest, history, overview = get_data()
 page_header("So sánh giá giữa các nơi bán", "Cùng một model, nơi nào đang bán rẻ hơn?", header_meta(history))
@@ -68,12 +68,22 @@ c1, c2 = st.columns([1.4, 1])
 brands = latest["brand"].value_counts()
 brands = brands[brands >= 5].index
 with c1.container(border=True):
-    section("Mặt bằng giá theo hãng", "hộp: 50% sản phẩm ở giữa · vạch: trung vị · chấm: giá ngoại lai")
+    head, ctrl = st.columns([1, 1.3], vertical_alignment="center")
+    with head:
+        section("Mặt bằng giá theo hãng", "triệu ₫")
+    src_opts = ["Tất cả", *latest["source_name"].value_counts().index]
+    src = ctrl.segmented_control("Nơi bán", src_opts, default="Tất cả", label_visibility="collapsed",
+                                 key="cmp_brand_src") or "Tất cả"
     d = latest[latest["brand"].isin(brands)]
-    # bỏ cặp (hãng, nơi bán) quá ít mẫu: hộp từ 1–2 điểm chỉ là một vạch, gây nhiễu
-    d = d[d.groupby(["brand", "source_name"])["id"].transform("size") >= 3]
-    show_chart(box_figure(d, "brand", group="source_name"), 360, zoom=True)
-    st.caption(ZOOM_HINT)
+    if src != "Tất cả":
+        d = d[d["source_name"] == src]
+    d = d[d.groupby("brand")["id"].transform("size") >= 3]   # nhóm quá ít mẫu: nến không có ý nghĩa
+    if d.empty:
+        st.caption("Nơi bán này chưa có đủ mẫu theo hãng.")
+    else:
+        show_chart(candle_figure(d, "brand"), 360, zoom=True)
+        st.caption("Thân nến: 50% sản phẩm ở giữa · vạch trắng: trung vị · bóng: 90% sản phẩm · "
+                   "xanh/đỏ: rẻ/đắt hơn mặt bằng chung · cột dưới: số mẫu")
 with c2.container(border=True):
     section("Tổng quan nơi bán")
     data_table(summary, hide_index=True, column_config={

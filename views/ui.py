@@ -208,34 +208,92 @@ def hex_rgba(color: str, alpha: float) -> str:
     return f"rgba({int(c[0:2], 16)},{int(c[2:4], 16)},{int(c[4:6], 16)},{alpha})"
 
 
-def box_figure(df: pd.DataFrame, cat: str, group: str | None = None, horizontal: bool = False) -> go.Figure:
-    """Biểu đồ hộp (nến) giá theo `cat`, tô màu theo `group` (nơi bán).
+UP, DOWN, NEUTRAL = "#089981", "#f23645", "#787b86"   # bảng màu nến kiểu TradingView
 
-    Hộp = 50% sản phẩm ở giữa, vạch trong hộp = trung vị, râu = phạm vi thường gặp, chấm = máy giá ngoại lai.
-    Khung nhìn ban đầu cắt ở ~97% giá để hộp không bị ép dẹt; lăn chuột để thu nhỏ xem các chấm ngoại lai.
+
+def _stock_axes(fig: go.Figure, rows: int = 2) -> None:
+    """Trục kiểu sàn chứng khoán: giá ở bên phải, lưới chấm mờ, đường dóng theo chuột."""
+    spike = dict(showspikes=True, spikemode="across", spikesnap="cursor", spikethickness=1,
+                 spikedash="dot", spikecolor="#9598a1")
+    fig.update_xaxes(showgrid=False, linecolor="#e0e3eb", ticks="", fixedrange=False, **spike)
+    fig.update_yaxes(side="right", showgrid=True, gridcolor="#f0f3fa", griddash="dot", zeroline=False,
+                     linecolor="rgba(0,0,0,0)", **spike)
+    fig.update_layout(hovermode="x", dragmode="pan", hoverdistance=50, spikedistance=-1,
+                      margin=dict(l=8, r=8, t=16, b=8), showlegend=False)
+
+
+def candle_figure(df: pd.DataFrame, cat: str) -> go.Figure:
+    """Nến phân bố giá theo nhóm (hãng / nơi bán), vẽ theo phong cách biểu đồ nến chứng khoán.
+
+    - Thân nến: 50% sản phẩm ở giữa (Q1 → Q3); vạch trắng trong thân: giá trung vị
+    - Bóng nến: 5% → 95% sản phẩm (bỏ máy quá rẻ/quá đắt để nến không bị kéo dài)
+    - Xanh: trung vị thấp hơn trung vị toàn thị trường; đỏ: cao hơn
+    - Cột dưới (như "khối lượng"): số mẫu của nhóm
     """
+    from plotly.subplots import make_subplots
+
     d = df.assign(gia=df["price"] / 1e6)
-    order = d.groupby(cat)["gia"].median().sort_values(ascending=horizontal).index.tolist()
-    # có group: mỗi nơi bán 1 trace (hộp xếp cạnh nhau theo hãng); không có: mỗi nhóm 1 hộp, màu theo chính nhóm
-    traces = d.groupby(group, sort=False) if group else ((k, d[d[cat] == k]) for k in order)
-    fig = go.Figure()
-    for key, g in traces:
-        color = SOURCE_COLORS.get(key, "#257de0")
-        vals = g["gia"]
-        cats = g[cat] if group else None
-        fig.add_trace(go.Box(
-            x=vals if horizontal else cats, y=cats if horizontal else vals, name=key,
-            orientation="h" if horizontal else "v", showlegend=bool(group), offsetgroup=key if group else None,
-            marker=dict(color=color, size=4, opacity=0.45, line=dict(width=0)),
-            line=dict(color=color, width=1.6), fillcolor=hex_rgba(color, 0.22),
-            boxpoints="outliers", whiskerwidth=0.6, hovertext=g["name"], quartilemethod="inclusive"))
-    top = float(d["gia"].quantile(0.97)) * 1.1
-    value_axis = dict(ticksuffix=" tr", hoverformat=".1f", showgrid=True, gridcolor="#eef0f3",
-                      range=[0, top], minallowed=0, zeroline=False)
-    cat_axis = dict(categoryorder="array", categoryarray=order, fixedrange=True, showgrid=False, ticks="")
-    fig.update_layout(boxmode="group" if group else "overlay", boxgap=0.35, boxgroupgap=0.15,
-                      dragmode="pan", xaxis=value_axis if horizontal else cat_axis,
-                      yaxis=cat_axis if horizontal else value_axis)
+    market = d["gia"].median()
+    g = d.groupby(cat)["gia"]
+    s = pd.DataFrame({"p05": g.quantile(.05), "q1": g.quantile(.25), "med": g.median(),
+                      "q3": g.quantile(.75), "p95": g.quantile(.95), "n": g.size()})
+    s = s.sort_values("med").reset_index()
+    up = s["med"] <= market
+    colors = [UP if u else DOWN for u in up]
+    s["vs"] = (s["med"] / market - 1) * 100
+
+    fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.8, 0.2], vertical_spacing=0.03)
+    fig.add_trace(go.Candlestick(
+        x=s[cat], low=s["p05"], high=s["p95"],
+        # mở/đóng đảo chiều để Plotly tô xanh (rẻ hơn thị trường) hoặc đỏ (đắt hơn)
+        open=s["q3"].where(up, s["q1"]), close=s["q1"].where(up, s["q3"]),
+        increasing=dict(line=dict(color=DOWN, width=1.2), fillcolor=DOWN),
+        decreasing=dict(line=dict(color=UP, width=1.2), fillcolor=UP),
+        whiskerwidth=0, hoverinfo="skip"), row=1, col=1)
+    fig.add_trace(go.Scatter(   # vạch trung vị + ô thông tin khi rê chuột
+        x=s[cat], y=s["med"], mode="markers",
+        marker=dict(symbol="line-ew", size=26, line=dict(color="white", width=2.5)),
+        customdata=s[["q1", "q3", "p05", "p95", "n", "vs"]].values,
+        hovertemplate="<b>%{x}</b><br>Trung vị <b>%{y:.1f} tr</b> (%{customdata[5]:+.0f}% so với thị trường)"
+                      "<br>50% sản phẩm: %{customdata[0]:.1f} – %{customdata[1]:.1f} tr"
+                      "<br>90% sản phẩm: %{customdata[2]:.1f} – %{customdata[3]:.1f} tr"
+                      "<br>%{customdata[4]} mẫu<extra></extra>"), row=1, col=1)
+    fig.add_hline(y=market, line=dict(color=NEUTRAL, width=1, dash="dash"), row=1, col=1)
+    # nhãn giá gắn trên trục phải, như giá hiện tại trên biểu đồ chứng khoán
+    fig.add_annotation(x=1, xref="paper", xanchor="left", y=market, yref="y", showarrow=False,
+                       text=f"<b>{market:.1f}</b>".replace(".", ","), bgcolor=NEUTRAL, borderpad=3,
+                       font=dict(size=10, color="white"),
+                       hovertext="Trung vị toàn thị trường (triệu ₫)")
+    fig.add_trace(go.Bar(x=s[cat], y=s["n"], marker=dict(color=[hex_rgba(c, .45) for c in colors]),
+                         hovertemplate="%{x}: %{y} mẫu<extra></extra>"), row=2, col=1)
+    _stock_axes(fig)
+    fig.update_layout(xaxis_rangeslider_visible=False, bargap=0.55, margin=dict(r=44))
+    fig.update_yaxes(ticksuffix=" tr", rangemode="tozero", minallowed=0, row=1, col=1)
+    fig.update_yaxes(showticklabels=False, showgrid=False, fixedrange=True, rangemode="tozero", row=2, col=1)
+    fig.update_xaxes(type="category", row=1, col=1)
+    fig.update_xaxes(type="category", row=2, col=1)
+    return fig
+
+
+def index_candles(index: pd.DataFrame, freq: str) -> go.Figure:
+    """Nến OHLC của chỉ số giá (mỗi nến = `freq`, VD '3D', 'W'); xanh = giá giảm (tốt cho người mua)."""
+    s = index.set_index("date")["index"]
+    ohlc = s.resample(freq).ohlc().dropna()
+    # nối nến: giá mở cửa = giá đóng cửa của nến trước, như biểu đồ chứng khoán
+    ohlc["open"] = ohlc["close"].shift().fillna(ohlc["open"])
+    ohlc["high"] = ohlc[["high", "open"]].max(axis=1)
+    ohlc["low"] = ohlc[["low", "open"]].min(axis=1)
+    fig = go.Figure(go.Candlestick(
+        x=ohlc.index, open=ohlc["open"], high=ohlc["high"], low=ohlc["low"], close=ohlc["close"],
+        increasing=dict(line=dict(color=DOWN, width=1.2), fillcolor=DOWN),     # chỉ số tăng = giá đắt lên
+        decreasing=dict(line=dict(color=UP, width=1.2), fillcolor=UP),
+        whiskerwidth=0, name="Chỉ số",
+        hovertext=[f"Mở {o:.2f} · Cao {h:.2f} · Thấp {lo:.2f} · Đóng {c:.2f}"
+                   for o, h, lo, c in ohlc[["open", "high", "low", "close"]].values], hoverinfo="x+text"))
+    fig.add_hline(y=100, line=dict(color=NEUTRAL, width=1, dash="dash"))
+    _stock_axes(fig, rows=1)
+    fig.update_layout(xaxis_rangeslider_visible=False)
+    fig.update_xaxes(tickformat="%d/%m")
     return fig
 
 

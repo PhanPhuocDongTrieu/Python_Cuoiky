@@ -5,7 +5,7 @@ import streamlit as st
 
 from src.analysis import LOWEST, daily_series, price_index
 from views.common import get_data, header_meta
-from views.ui import (ZOOM_HINT, box_figure, SOURCE_COLORS, esc, millions, page_header, product_grid, section, show_chart,
+from views.ui import (ZOOM_HINT, candle_figure, index_candles, SOURCE_COLORS, esc, millions, page_header, product_grid, section, show_chart,
                       thumb, vnd)
 
 latest, history, overview = get_data()
@@ -44,15 +44,24 @@ k[4].metric("Đang ở đáy giá", int((df["history_signal"] == LOWEST).sum()),
 # ------------------------------------------------ chỉ số giá + top movers
 left, right = st.columns([2.1, 1])
 with left.container(border=True):
-    head, ctrl = st.columns([1, 1], vertical_alignment="center")
+    head, kind_col, ctrl = st.columns([1.2, 0.7, 1], vertical_alignment="center")
+    kind = kind_col.segmented_control("Kiểu", ["Đường", "Nến"], default="Đường",
+                                      label_visibility="collapsed", key="dash_kind")
     with head:
-        section("Chỉ số giá theo nơi bán", "đầu kỳ = 100")
+        section("Chỉ số giá", "đầu kỳ = 100" if kind != "Nến" else "toàn thị trường · đầu kỳ = 100")
     rng = ctrl.segmented_control("Khoảng", ["30 ngày", "90 ngày", "Tất cả"], default="30 ngày",
                                  label_visibility="collapsed", key="dash_range")
     if daily.empty or daily["date"].nunique() < 2:
         st.caption("Cần dữ liệu ít nhất 2 ngày để vẽ xu hướng.")
     else:
         start = None if rng in (None, "Tất cả") else daily["date"].max() - pd.Timedelta(days=int(rng.split()[0]))
+    if kind == "Nến" and not (daily.empty or daily["date"].nunique() < 2):
+        days = (daily["date"].max() - (start or daily["date"].min())).days
+        freq = "D" if days <= 31 else "2D" if days <= 60 else "W"
+        show_chart(index_candles(price_index(daily, start=start), freq), 300, zoom=True)
+        st.caption({"D": "Mỗi nến = 1 ngày", "2D": "Mỗi nến = 2 ngày", "W": "Mỗi nến = 1 tuần"}[freq]
+                   + " · đỏ: giá tăng · xanh: giá giảm · " + ZOOM_HINT.lower())
+    elif not (daily.empty or daily["date"].nunique() < 2):
         trend = price_index(daily, "source_name", start)
         fig = go.Figure()
         for src, g in trend.groupby("group"):
@@ -93,9 +102,10 @@ product_grid(deals, cols=4, key="deal")
 # ------------------------------------------------------------ phân bố
 c1, c2 = st.columns(2)
 with c1.container(border=True):
-    section("Phân bố giá theo nơi bán", "hộp: 50% sản phẩm ở giữa · vạch: trung vị · chấm: giá ngoại lai")
-    show_chart(box_figure(df, "source_name", horizontal=True), 280, zoom=True)
-    st.caption(ZOOM_HINT)
+    section("Mặt bằng giá theo nơi bán", "triệu ₫")
+    show_chart(candle_figure(df, "source_name"), 300, zoom=True)
+    st.caption("Thân nến: 50% sản phẩm ở giữa · vạch trắng: trung vị · bóng: 90% sản phẩm · "
+               "xanh/đỏ: rẻ/đắt hơn mặt bằng chung · cột dưới: số mẫu")
 with c2.container(border=True):
     section("Giá trung vị theo hãng", "hãng có từ 2 mẫu")
     b = (df.groupby("brand").agg(gia=("price", "median"), n=("id", "count")).query("n >= 2")
