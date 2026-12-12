@@ -5,7 +5,7 @@ import streamlit as st
 from src import db
 from src.analysis import BAD_SIGNALS, GOOD_SIGNALS
 from views.common import PRODUCT_COLUMNS, get_data, header_meta, product_picker, refresh
-from views.ui import data_table, open_product, page_header, product_card_html, section, show_chart, vnd
+from views.ui import ZOOM_HINT, data_table, open_product, page_header, product_card_html, section, show_chart, vnd
 
 latest, history, overview = get_data()
 page_header("Theo dõi giá", "Đặt mức giá mong muốn và theo dõi các mức giá bất thường", header_meta(history))
@@ -105,7 +105,10 @@ with tab_odd:
                        labels={"gia": "triệu ₫", "segment": "", "kind": ""})
         fig.update_traces(marker=dict(size=8, line=dict(width=1, color="white")),
                           hovertemplate="%{x:.1f} triệu<extra></extra>")
+        fig.update_yaxes(fixedrange=True)
+        fig.update_xaxes(minallowed=0)
         show_chart(fig, max(300, 30 * seg["segment"].nunique()))
+        st.caption(ZOOM_HINT)
 
     odd_m = overview[overview["market_signal"].isin(GOOD_SIGNALS | BAD_SIGNALS)].sort_values("vs_segment_pct")
     with st.container(border=True):

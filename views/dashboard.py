@@ -58,7 +58,7 @@ with left.container(border=True):
     if kind == "Nến" and not (daily.empty or daily["date"].nunique() < 2):
         days = (daily["date"].max() - (start or daily["date"].min())).days
         freq = "D" if days <= 31 else "2D" if days <= 60 else "W"
-        show_chart(index_candles(price_index(daily, start=start), freq), 300, zoom=True)
+        show_chart(index_candles(price_index(daily, start=start), freq), 300)
         st.caption({"D": "Mỗi nến = 1 ngày", "2D": "Mỗi nến = 2 ngày", "W": "Mỗi nến = 1 tuần"}[freq]
                    + " · đỏ: giá tăng · xanh: giá giảm · " + ZOOM_HINT.lower())
     elif not (daily.empty or daily["date"].nunique() < 2):
@@ -72,6 +72,7 @@ with left.container(border=True):
         fig.update_layout(hovermode="x unified", yaxis_title=None, xaxis_title=None)
         fig.update_xaxes(tickformat="%d/%m")
         show_chart(fig, 300)
+        st.caption(ZOOM_HINT)
 
 with right.container(border=True, height=375):
     section("Giảm mạnh nhất", "so với lần ghi nhận trước")
@@ -103,7 +104,7 @@ product_grid(deals, cols=4, key="deal")
 c1, c2 = st.columns(2)
 with c1.container(border=True):
     section("Mặt bằng giá theo nơi bán", "triệu ₫")
-    show_chart(candle_figure(df, "source_name"), 300, zoom=True)
+    show_chart(candle_figure(df, "source_name"), 300)
     st.caption("Thân nến: 50% sản phẩm ở giữa · vạch trắng: trung vị · bóng: 90% sản phẩm · "
                "xanh/đỏ: rẻ/đắt hơn mặt bằng chung · cột dưới: số mẫu")
 with c2.container(border=True):
@@ -116,5 +117,6 @@ with c2.container(border=True):
                            hovertemplate="%{y}: %{x:.1f} triệu<extra></extra>"))
     fig.update_traces(marker=dict(cornerradius=4), textfont=dict(size=11, color="#3b4350"))
     fig.update_layout(xaxis=dict(showticklabels=False, showgrid=False, linecolor="rgba(0,0,0,0)", ticks="",
-                                 range=[0, b["gia"].max() / 1e6 * 1.3]), bargap=0.35)
+                                 range=[0, b["gia"].max() / 1e6 * 1.3], minallowed=0),
+                      yaxis=dict(fixedrange=True), bargap=0.35)
     show_chart(fig, 280)

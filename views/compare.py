@@ -4,7 +4,7 @@ import streamlit as st
 
 from src import analysis
 from views.common import get_data, header_meta
-from views.ui import candle_figure, data_table, SOURCE_COLORS, open_product, page_header, section, show_chart
+from views.ui import ZOOM_HINT, candle_figure, data_table, SOURCE_COLORS, open_product, page_header, section, show_chart
 
 latest, history, overview = get_data()
 page_header("So sánh giá giữa các nơi bán", "Cùng một model, nơi nào đang bán rẻ hơn?", header_meta(history))
@@ -56,6 +56,7 @@ with st.container(border=True):
             fig.update_layout(hovermode="x unified", yaxis_tickformat=",.0f")
             fig.update_xaxes(tickformat="%d/%m")
             show_chart(fig, 280)
+            st.caption(ZOOM_HINT)
             cols = st.columns(len(items))
             for col, it in zip(cols, items.itertuples()):
                 if col.button(f"Xem tại {it.source_name}", key=f"cmp_{it.id}", width="stretch"):
@@ -81,7 +82,7 @@ with c1.container(border=True):
     if d.empty:
         st.caption("Nơi bán này chưa có đủ mẫu theo hãng.")
     else:
-        show_chart(candle_figure(d, "brand"), 360, zoom=True)
+        show_chart(candle_figure(d, "brand"), 360)
         st.caption("Thân nến: 50% sản phẩm ở giữa · vạch trắng: trung vị · bóng: 90% sản phẩm · "
                    "xanh/đỏ: rẻ/đắt hơn mặt bằng chung · cột dưới: số mẫu")
 with c2.container(border=True):

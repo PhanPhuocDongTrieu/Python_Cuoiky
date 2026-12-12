@@ -300,8 +300,10 @@ def index_candles(index: pd.DataFrame, freq: str) -> go.Figure:
 ZOOM_HINT = "Lăn chuột trên biểu đồ để phóng to / thu nhỏ · kéo để di chuyển · nhấp đúp để về ban đầu"
 
 
-def show_chart(fig: go.Figure, height: int = 320, zoom: bool = False) -> None:
-    """zoom=True: lăn chuột để phóng to/thu nhỏ, kéo để di chuyển, nhấp đúp để về khung ban đầu."""
+def show_chart(fig: go.Figure, height: int = 320, zoom: bool = True) -> None:
+    """Mặc định mọi biểu đồ: lăn chuột để phóng to/thu nhỏ, kéo để di chuyển, nhấp đúp để về khung ban đầu."""
     fig.update_layout(template=CHART_TEMPLATE, height=height)
+    if zoom and fig.layout.dragmode is None:
+        fig.update_layout(dragmode="pan")
     config = {"displayModeBar": False, "scrollZoom": zoom, "doubleClick": "reset" if zoom else "reset+autosize"}
     st.plotly_chart(fig, theme=None, width="stretch", config=config)

@@ -5,7 +5,7 @@ import streamlit as st
 
 from src import analysis, db
 from views.common import get_data, product_picker, refresh
-from views.ui import (data_table, SOURCE_COLORS, esc, page_header, product_grid, section, show_chart, signal_tag,
+from views.ui import (ZOOM_HINT, data_table, SOURCE_COLORS, esc, page_header, product_grid, section, show_chart, signal_tag,
                       source_tag, tag, thumb, vnd)
 
 latest, history, overview = get_data()
@@ -134,6 +134,7 @@ with st.container(border=True):
     fig.update_layout(hovermode="x unified", yaxis_tickformat=",.0f")
     fig.update_xaxes(tickformat="%d/%m")
     show_chart(fig, 330)
+    st.caption(ZOOM_HINT)
 
     if not hr.empty:
         m = st.columns(4)
