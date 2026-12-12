@@ -5,6 +5,8 @@ venv/
 .env
 .pytest_cache/
 .ipynb_checkpoints/
+.streamlit/secrets.toml
 data/*.db
+data/*.db-journal
 data/exports/
 .claude/

@@ -1,0 +1,37 @@
+[client]
+toolbarMode = "minimal"
+showSidebarNavigation = false
+
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true
+
+[theme]
+base = "light"
+font = "Be Vietnam Pro:https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap, sans-serif"
+headingFont = "Be Vietnam Pro:https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap, sans-serif"
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+headingFontSizes = ["1.65rem", "1.25rem", "1.05rem", "1rem", "0.95rem", "0.9rem"]
+baseFontSize = 14
+primaryColor = "#0b63ce"
+backgroundColor = "#f5f6f8"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#161b22"
+linkColor = "#0b63ce"
+linkUnderline = false
+borderColor = "#e3e6eb"
+dataframeBorderColor = "#eceef1"
+dataframeHeaderBackgroundColor = "#f8f9fb"
+showWidgetBorder = true
+baseRadius = "6px"
+buttonRadius = "6px"
+metricValueFontSize = "1.5rem"
+metricValueFontWeight = 600
+greenColor = "#0a7d32"
+redColor = "#c8331a"
+chartCategoricalColors = ["#257de0", "#f47230", "#00b894", "#6a4ce2"]
+
+[theme.sidebar]
+backgroundColor = "#ffffff"

@@ -1,15 +1,16 @@
 {
-  "_ghi_chu": "Danh sách website thu thập giá. Đặt enabled=true để bật. Trang có thể là URL hoặc file HTML trên máy. Hãy kiểm tra điều khoản sử dụng và robots.txt của website trước khi thu thập.",
+  "_ghi_chu": "Website thu thập thêm bằng CSS selector (ngoài FPT Shop, TGDĐ, Tiki đã có sẵn trong src/collectors.py). Đặt enabled=true để bật, rồi chạy: python main.py web. 'pages' có thể là URL hoặc file HTML trên máy. Hãy đọc điều khoản sử dụng và robots.txt của website trước khi thu thập.",
   "websites": [
     {
       "name": "DemoShop",
-      "enabled": true,
+      "enabled": false,
       "base_url": "https://demoshop.example",
       "pages": ["data/sample/demo_shop.html"],
       "selectors": {
         "item": ".product-item",
         "name": ".product-name",
         "price": ".price-current",
+        "old_price": ".price-old",
         "link": "a.product-link",
         "out_of_stock": ".sold-out"
       }
@@ -24,7 +25,9 @@
         "item": "CSS selector khung 1 san pham",
         "name": "CSS selector ten san pham",
         "price": "CSS selector gia ban",
-        "link": "a"
+        "old_price": "(tuy chon) CSS selector gia goc",
+        "link": "a",
+        "image": "img"
       }
     }
   ]

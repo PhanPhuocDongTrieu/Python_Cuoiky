@@ -18,6 +18,7 @@ Xem lại code tại một checkpoint: `git checkout cp3`. Quay về bản mới
 | cp5 | Phân tích thống kê, phát hiện giá cao/thấp bất thường | Phát hiện giá cao/thấp | `laptop_tracker/analysis.py` | `python main.py alerts` |
 | cp6 | Biểu đồ biến động giá + Dashboard Streamlit | Biểu đồ; Dashboard theo dõi | `laptop_tracker/charts.py`, `app.py` | `streamlit run app.py` |
 | cp7 | CLI hoàn chỉnh, thu thập định kỳ, test, tài liệu | Theo thời gian (định kỳ) | `main.py`, `tests/`, `README.md` | `pytest` |
+| cp8 | Gộp với nhánh dữ liệu thật: FPT Shop / TGDĐ / Tiki, làm sạch, ghép model giữa nguồn, giao diện nhiều trang + CRUD | Tất cả (dữ liệu thật) | `src/`, `views/`, `main.py` | `streamlit run app.py`, `pytest` |
 
 ## Trạng thái
 
@@ -28,20 +29,28 @@ Xem lại code tại một checkpoint: `git checkout cp3`. Quay về bản mới
 - [x] cp5 — Phân tích & phát hiện giá cao/thấp
 - [x] cp6 — Biểu đồ & dashboard
 - [x] cp7 — CLI, test, tài liệu
+- [x] cp8 — Gộp nhánh dữ liệu thật & giao diện mới
 
-## Thiết kế dữ liệu
+## Thiết kế dữ liệu (từ cp8)
+
+Schema đầy đủ trong `schema.sql`:
 
 ```
-products (id, name, brand, cpu, ram_gb, storage_gb, screen_inch)
-sources  (id, name, kind, base_url)                 -- kind: website | dataset | sample
-listings (id, product_id, source_id, url)           -- 1 sản phẩm bán ở 1 nguồn
-price_history (id, listing_id, price, in_stock, collected_at)
+sources (id, code, name, base_url)
+products (id, source_id, external_id, name, brand, model_code, cpu, ram_gb, storage_gb, screen_inch, url, image_url, ...)
+price_history (id, product_id, price, original_price, discount_pct, collected_at, origin)   -- origin: crawl | manual | dataset | simulated
+price_alerts, keywords, crawl_logs; view v_latest_price
 ```
+
+Ở cp1–cp7, một sản phẩm có nhiều `listings` (mỗi nguồn 1 listing). Từ cp8 mỗi `product` thuộc đúng 1 nguồn; việc
+"cùng một máy ở nhiều nơi bán" được ghép bằng `model_code` trích từ tên (VD: `83UQ003NVN`) vì tên sản phẩm ở mỗi
+website khác nhau.
 
 ## Luồng xử lý
 
 ```
-Nguồn (CSV / Website / Mẫu) --> Collector --> PriceRecord --> collector_service --> SQLite
-                                                                                  |
-              Dashboard / CLI <-- charts <-- analysis / compare / search <--------+
+FPT Shop API / TGDĐ HTML / Tiki API / Website (CSS selector) / CSV
+        --> collectors / importers --> processing (làm sạch, trích thông số) --> SQLite
+                                                                                   |
+        Streamlit (app.py + views/) / CLI (main.py) <-- analysis, charts <---------+
 ```
