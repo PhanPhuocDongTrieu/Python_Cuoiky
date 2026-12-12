@@ -203,6 +203,46 @@ CHART_TEMPLATE = go.layout.Template(layout=dict(
 ))
 
 
+def hex_rgba(color: str, alpha: float) -> str:
+    c = color.lstrip("#")
+    return f"rgba({int(c[0:2], 16)},{int(c[2:4], 16)},{int(c[4:6], 16)},{alpha})"
+
+
+def price_range_figure(df: pd.DataFrame, by: str) -> go.Figure:
+    """Khoảng giá theo nhóm (thay cho box plot): dải nhạt = 10–90% sản phẩm, dải đậm = 50% ở giữa,
+    vạch trắng = trung vị (có ghi số). Không vẽ từng điểm ngoại lai để biểu đồ gọn, dễ đọc."""
+    g = df.groupby(by)["price"]
+    s = pd.DataFrame({"p10": g.quantile(.1), "p25": g.quantile(.25), "med": g.median(),
+                      "p75": g.quantile(.75), "p90": g.quantile(.9), "n": g.size()}) / 1e6
+    s["n"] = s["n"] * 1e6
+    s = s.sort_values("med")
+    names = list(s.index)
+    colors = [SOURCE_COLORS.get(n, "#257de0") for n in names]
+    fig = go.Figure()
+    fig.add_trace(go.Bar(y=names, x=s["p90"] - s["p10"], base=s["p10"], orientation="h", width=0.5,
+                         marker=dict(color=[hex_rgba(c, .18) for c in colors], cornerradius=4),
+                         hoverinfo="skip", showlegend=False))
+    fig.add_trace(go.Bar(y=names, x=s["p75"] - s["p25"], base=s["p25"], orientation="h", width=0.5,
+                         marker=dict(color=colors, cornerradius=4),
+                         customdata=s[["p25", "p75", "med", "n"]].values,
+                         hovertemplate="<b>%{y}</b><br>Trung vị %{customdata[2]:.1f} tr<br>"
+                                       "50% sản phẩm: %{customdata[0]:.1f}–%{customdata[1]:.1f} tr<br>"
+                                       "%{customdata[3]:.0f} mẫu<extra></extra>", showlegend=False))
+    fig.add_trace(go.Scatter(y=names, x=s["med"], mode="markers",
+                             marker=dict(symbol="line-ns", size=20, line=dict(color="white", width=3)),
+                             hoverinfo="skip", showlegend=False))
+    # nhãn đặt ngoài dải, bên phải: "27,5 tr · 655 mẫu"
+    fig.add_trace(go.Scatter(y=names, x=s["p90"], mode="text", textposition="middle right",
+                             text=[f"  <b>{m:.1f} tr</b> · {n:.0f} mẫu".replace(".", ",")
+                                   for m, n in zip(s["med"], s["n"])],
+                             textfont=dict(size=11, color="#3b4350"), hoverinfo="skip", showlegend=False))
+    fig.update_layout(barmode="overlay", bargap=0.45,
+                      xaxis=dict(title=None, ticksuffix=" tr", showgrid=True, gridcolor="#eef0f3",
+                                 range=[0, s["p90"].max() * 1.45]),
+                      yaxis=dict(title=None, showgrid=False, ticks="", linecolor="rgba(0,0,0,0)"))
+    return fig
+
+
 def show_chart(fig: go.Figure, height: int = 320) -> None:
     fig.update_layout(template=CHART_TEMPLATE, height=height)
     st.plotly_chart(fig, theme=None, width="stretch", config={"displayModeBar": False})

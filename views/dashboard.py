@@ -1,12 +1,11 @@
 """Tổng quan: KPI, chỉ số giá theo thời gian, top biến động, ưu đãi nổi bật, phân bố giá."""
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
 from src.analysis import LOWEST, daily_series, price_index
 from views.common import get_data, header_meta
-from views.ui import (SOURCE_COLORS, esc, millions, page_header, product_grid, section, show_chart,
+from views.ui import (price_range_figure, SOURCE_COLORS, esc, millions, page_header, product_grid, section, show_chart,
                       thumb, vnd)
 
 latest, history, overview = get_data()
@@ -94,20 +93,17 @@ product_grid(deals, cols=4, key="deal")
 # ------------------------------------------------------------ phân bố
 c1, c2 = st.columns(2)
 with c1.container(border=True):
-    section("Phân bố giá theo nơi bán", "triệu ₫")
-    fig = px.box(df.assign(gia=df["price"] / 1e6), x="gia", y="source_name", color="source_name",
-                 color_discrete_map=SOURCE_COLORS, points="outliers", hover_name="name",
-                 labels={"gia": "", "source_name": ""})
-    fig.update_traces(hovertemplate="%{x:.1f} triệu<extra></extra>")
-    fig.update_layout(showlegend=False)
-    show_chart(fig, 280)
+    section("Khoảng giá theo nơi bán", "dải đậm: 50% sản phẩm ở giữa · dải nhạt: 80% · vạch: trung vị")
+    show_chart(price_range_figure(df, "source_name"), 280)
 with c2.container(border=True):
-    section("Giá trung vị theo hãng", "triệu ₫ · số mẫu")
+    section("Giá trung vị theo hãng", "hãng có từ 2 mẫu")
     b = (df.groupby("brand").agg(gia=("price", "median"), n=("id", "count")).query("n >= 2")
          .sort_values("gia").reset_index())
     fig = go.Figure(go.Bar(x=b["gia"] / 1e6, y=b["brand"], orientation="h", marker_color="#257de0",
-                           text=[f"{g / 1e6:.1f} · {n}" for g, n in zip(b["gia"], b["n"])],
+                           text=[f"<b>{g / 1e6:.1f} tr</b> · {n} mẫu".replace(".", ",") for g, n in zip(b["gia"], b["n"])],
                            textposition="outside", cliponaxis=False,
                            hovertemplate="%{y}: %{x:.1f} triệu<extra></extra>"))
-    fig.update_layout(xaxis=dict(showticklabels=False, showgrid=False), margin=dict(r=40))
+    fig.update_traces(marker=dict(cornerradius=4), textfont=dict(size=11, color="#3b4350"))
+    fig.update_layout(xaxis=dict(showticklabels=False, showgrid=False, linecolor="rgba(0,0,0,0)", ticks="",
+                                 range=[0, b["gia"].max() / 1e6 * 1.3]), bargap=0.35)
     show_chart(fig, 280)

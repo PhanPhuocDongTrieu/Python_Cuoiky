@@ -1,5 +1,4 @@
 """So sánh giá: cùng model ở nhiều nơi bán + mặt bằng giá giữa các nơi bán."""
-import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -69,12 +68,24 @@ c1, c2 = st.columns([1.4, 1])
 brands = latest["brand"].value_counts()
 brands = brands[brands >= 5].index
 with c1.container(border=True):
-    section("Mặt bằng giá theo hãng", "triệu ₫")
-    d = latest[latest["brand"].isin(brands)].assign(gia=lambda x: x["price"] / 1e6)
-    fig = px.box(d, x="brand", y="gia", color="source_name", color_discrete_map=SOURCE_COLORS,
-                 hover_name="name", labels={"brand": "", "gia": "", "source_name": ""})
-    fig.update_traces(hovertemplate="%{y:.1f} triệu<extra></extra>")
-    fig.update_layout(boxgap=0.3)
+    section("Giá trung vị theo hãng, từng nơi bán", "mỗi chấm là một nơi bán có ≥ 3 mẫu của hãng")
+    d = (latest[latest["brand"].isin(brands)]
+         .groupby(["brand", "source_name"])["price"].agg(med="median", n="size").reset_index())
+    d = d[d["n"] >= 3].assign(med=lambda x: x["med"] / 1e6)
+    order = d.groupby("brand")["med"].median().sort_values().index.tolist()
+    fig = go.Figure()
+    span = d.groupby("brand")["med"].agg(["min", "max"]).reindex(order)
+    for b, r in span.iterrows():   # đường nối từ nơi rẻ nhất đến nơi đắt nhất của cùng hãng
+        fig.add_trace(go.Scatter(x=[r["min"], r["max"]], y=[b, b], mode="lines",
+                                 line=dict(color="#d5d9df", width=4), hoverinfo="skip", showlegend=False))
+    for src, g in d.groupby("source_name"):
+        fig.add_trace(go.Scatter(x=g["med"], y=g["brand"], mode="markers", name=src,
+                                 marker=dict(size=13, color=SOURCE_COLORS.get(src, "#257de0"),
+                                             line=dict(color="white", width=2)),
+                                 customdata=g["n"],
+                                 hovertemplate="%{y} · " + src + ": %{x:.1f} tr (%{customdata} mẫu)<extra></extra>"))
+    fig.update_layout(margin=dict(t=8), xaxis=dict(ticksuffix=" tr", showgrid=True, gridcolor="#eef0f3"),
+                      yaxis=dict(categoryorder="array", categoryarray=order, showgrid=False, ticks=""))
     show_chart(fig, 330)
 with c2.container(border=True):
     section("Tổng quan nơi bán")
